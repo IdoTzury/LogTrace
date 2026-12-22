@@ -2,7 +2,7 @@
 
 **Turn raw logs into an incident timeline.** Drop in a web, SSH, JSON or Windows event log, and LogTrace shows what the attacker did, in order, with the matching log lines and what to do next.
 
-It is a lightweight, local alternative to an ELK stack for CTFs and quick log investigations: one command, no database, no API key. It works offline and analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
+It is a lightweight, local alternative to an ELK stack for quick log investigations: one command, no database, no API key. It works offline and analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
 
 ## Screenshots
 
@@ -23,17 +23,11 @@ LogTrace connects related events instead of only listing suspicious lines. If an
 
 Web attacks that the server rejected are ranked below ones it answered.
 
-## CTF flags
-
-LogTrace searches every line for flags such as `flag{...}`, `picoCTF{...}`, `HTB{...}` and `THM{...}`, and shows the line number and how each one was hidden. For other events, enter the flag prefix before you analyze.
-
-It decodes URL encoding, Base64 (including PowerShell's), Base32, hex and ROT13, up to three layers deep. Flags split across several lines are not joined.
-
-The same decoding is used on evidence: when an event contains encoded text, such as a PowerShell `-enc` command, the readable version is shown below it.
-
 ## Search and statistics
 
 Search every line of the log, not only the ones a rule matched. Use `"quotes"` for a phrase and `-word` to leave lines out. LogTrace also counts the top source addresses, users, URLs, status codes, user agents and Windows event IDs; select any of them to see its lines.
+
+When an event contains encoded text, such as a PowerShell `-enc` command or a URL-encoded attack, the readable version is shown below the evidence.
 
 ## Supported logs
 
