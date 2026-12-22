@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <title>LogTrace — Automated Log Forensics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div class="brand-mark">
+          <span class="glyph" aria-hidden="true">LT</span>
+          LogTrace
+        </div>
+        <h1>Incident timelines from raw logs.</h1>
+        <p class="lead">
+          Upload noisy web, SSH, or system logs. An AI DFIR agent strips the noise and rebuilds a
+          chronological attack narrative.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-teal" href="#ingest">Analyze a log</a>
+          <button type="button" class="btn btn-ghost" id="loadSampleBtn">Load sample log</button>
+        </div>
+      </header>
+
+      <section class="section" id="ingest" aria-labelledby="ingest-title">
+        <div class="section-head">
+          <h2 id="ingest-title">Ingest evidence</h2>
+          <p>Drop a <code>.log</code>, <code>.txt</code>, <code>.csv</code>, <code>.json</code>, <code>.jsonl</code>, <code>.evtx</code> or <code>.gz</code> file — or paste lines straight from the terminal.</p>
+        </div>
+
+        <div class="ingest">
+          <div
+            class="dropzone"
+            id="dropzone"
+            tabindex="0"
+            role="button"
+            aria-label="Upload log file"
+          >
+            <strong>Drop log file here</strong>
+            <span>or click to browse · max 5 MB, or 32 MB for .evtx</span>
+            <span class="file-name hidden" id="fileName"></span>
+            <input
+              type="file"
+              id="fileInput"
+              class="hidden"
+              accept=".log,.txt,.csv,.json,.jsonl,.ndjson,.evtx,.gz"
+            />
+          </div>
+
+          <label class="sr-only" for="logText">Paste log text</label>
+          <textarea
+            id="logText"
+            class="log-input"
+            placeholder="Paste raw log lines here…"
+            spellcheck="false"
+          ></textarea>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" class="btn" id="analyzeBtn">Build timeline</button>
+          <button type="button" class="btn btn-ghost" id="sampleApacheBtn">Sample: Apache</button>
+          <button type="button" class="btn btn-ghost" id="sampleSshBtn">Sample: SSH</button>
+          <button type="button" class="btn btn-ghost" id="sampleJsonBtn">Sample: JSON</button>
+          <button type="button" class="btn btn-ghost" id="sampleWindowsBtn">Sample: Windows</button>
+          <button type="button" class="btn btn-ghost" id="clearBtn">Clear</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </section>
+
+      <section class="section hidden" id="results" aria-labelledby="results-title">
+        <div class="section-head">
+          <h2 id="results-title">Incident dashboard</h2>
+          <p>Executive summary, risk score, and the reconstructed forensic timeline.</p>
+        </div>
+
+        <div class="stats" id="stats">
+          <div class="stat">
+            <span class="label">Lines analyzed</span>
+            <span class="value" id="statLines">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">Suspicious events</span>
+            <span class="value" id="statEvents">0</span>
+          </div>
+          <div class="stat">
+            <span class="label">Overall risk</span>
+            <span class="value" id="statRisk">—</span>
+          </div>
+        </div>
+
+        <div class="summary-block">
+          <h3>Executive summary</h3>
+          <p id="summaryText"></p>
+          <div class="meta-row">
+            <span>Provider: <span id="providerUsed">—</span></span>
+          </div>
+        </div>
+
+        <div class="next-steps" id="nextSteps">
+          <h3>Recommended next steps</h3>
+          <ol id="nextStepsList"></ol>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" class="btn" id="printBtn">Print or save as PDF</button>
+          <button type="button" class="btn btn-ghost" id="exportHtmlBtn">Export HTML</button>
+          <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+          <button type="button" class="btn btn-ghost" id="exportMdBtn">Export Markdown</button>
+        </div>
+
+        <div class="section-head" style="margin-top: 2rem">
+          <h2>Timeline</h2>
+          <p>Events ordered chronologically, color-coded by severity.</p>
+        </div>
+        <div class="filters" id="filters">
+          <label>Severity
+            <select id="filterSeverity">
+              <option value="">All</option>
+              <option>Critical</option>
+              <option>Warning</option>
+              <option>Info</option>
+            </select>
+          </label>
+          <label>Source IP
+            <select id="filterIp"></select>
+          </label>
+          <label class="grow">Search
+            <input type="search" id="filterText" placeholder="Title, description or evidence" />
+          </label>
+          <span class="filter-count" id="filterCount" role="status"></span>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </section>
+
+      <footer class="footer-note">
+        LogTrace · Automated log forensics and incident timelines
+      </footer>
+    </div>
+
+    <script src="/assets/report.js"></script>
+    <script src="/assets/app.js"></script>
+  </body>
+</html>

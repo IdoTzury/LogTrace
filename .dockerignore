@@ -1,0 +1,7 @@
+# Allow only what the image needs, so secrets like .env can never be copied in.
+*
+!requirements.txt
+!backend
+!frontend
+!samples
+**/__pycache__
