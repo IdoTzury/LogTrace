@@ -100,6 +100,21 @@
     $("summaryText").textContent = data.summary || "";
     $("providerUsed").textContent = data.provider_used || "—";
 
+    const flags = Array.isArray(data.flags) ? data.flags : [];
+    $("flags").classList.toggle("hidden", !flags.length);
+    $("flagList").replaceChildren(
+      ...flags.map((flag) => {
+        const item = document.createElement("li");
+        const value = document.createElement("code");
+        value.textContent = flag.value;
+        const where = document.createElement("span");
+        where.className = "hint";
+        where.textContent = `line ${flag.line} · ${flag.encoding}`;
+        item.append(value, where);
+        return item;
+      })
+    );
+
     const steps = Array.isArray(data.recommendations) ? data.recommendations : [];
     $("nextSteps").classList.toggle("hidden", !steps.length);
     $("nextStepsList").replaceChildren(
@@ -192,6 +207,11 @@
 
   async function analyze() {
     const text = logText.value.trim();
+    const flagPrefix = $("flagPrefix").value.trim().replace(/\{.*$/, "");
+    if (!/^[\w-]*$/.test(flagPrefix)) {
+      setStatus("The flag prefix can only contain letters, digits, _ and -.", true);
+      return;
+    }
     analyzeBtn.disabled = true;
     setStatus("Analyzing logs…");
 
@@ -200,12 +220,13 @@
       if (selectedFile) {
         const form = new FormData();
         form.append("file", selectedFile);
+        form.append("flag_prefix", flagPrefix);
         res = await fetch("/api/analyze/file", { method: "POST", body: form });
       } else if (text) {
         res = await fetch("/api/analyze/text", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, flag_prefix: flagPrefix }),
         });
       } else {
         throw new Error("Provide a log file or paste log text first.");
@@ -226,7 +247,7 @@
       const data = await res.json();
       renderResults(data);
       setStatus(
-        `Done — ${data.suspicious_events} event(s), risk ${data.overall_risk} via ${data.provider_used}.`
+        `Done — ${data.flags?.length || 0} flag(s), ${data.suspicious_events} event(s), risk ${data.overall_risk} via ${data.provider_used}.`
       );
     } catch (err) {
       setStatus(err.message || String(err), true);
@@ -296,6 +317,10 @@
 
   $("sampleWindowsBtn").addEventListener("click", () =>
     loadSample("windows").catch((err) => setStatus(err.message, true))
+  );
+
+  $("sampleCtfBtn").addEventListener("click", () =>
+    loadSample("ctf").catch((err) => setStatus(err.message, true))
   );
 
   $("clearBtn").addEventListener("click", () => {

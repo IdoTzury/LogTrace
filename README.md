@@ -2,7 +2,7 @@
 
 **Turn raw logs into an incident timeline.** Drop in a web, SSH, JSON or Windows event log, and LogTrace shows what the attacker did, in order, with the matching log lines and what to do next.
 
-It runs on your own computer and needs no API key.
+It is a lightweight, local alternative to an ELK stack for CTFs and quick log investigations: one command, no database, no API key. It analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
 
 ## Screenshots
 
@@ -22,6 +22,12 @@ LogTrace connects related events instead of only listing suspicious lines. If an
 | Windows | New accounts, admin group changes, suspicious services and scheduled tasks, credential dumping, deleted backups, disabled Defender, cleared logs |
 
 Web attacks that the server rejected are ranked below ones it answered.
+
+## CTF flags
+
+LogTrace searches every line for flags such as `flag{...}`, `picoCTF{...}`, `HTB{...}` and `THM{...}`, and shows the line number and how each one was hidden. For other events, enter the flag prefix before you analyze.
+
+It decodes URL encoding, Base64 (including PowerShell's), Base32, hex and ROT13, up to three layers deep. Flags split across several lines are not joined.
 
 ## Supported logs
 
@@ -85,9 +91,9 @@ If the AI service fails, or the log is over about 1 MB, LogTrace uses its built-
 | Method | Path | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Health check |
-| `GET` | `/api/sample?name=apache` | A sample log: `apache`, `ssh`, `json` or `windows` |
-| `POST` | `/api/analyze/text` | Analyze text sent as `{"text": "..."}` |
-| `POST` | `/api/analyze/file` | Analyze an uploaded file |
+| `GET` | `/api/sample?name=apache` | A sample log: `apache`, `ssh`, `json`, `windows` or `ctf` |
+| `POST` | `/api/analyze/text` | Analyze text sent as `{"text": "..."}`, with an optional `flag_prefix` |
+| `POST` | `/api/analyze/file` | Analyze an uploaded file, with an optional `flag_prefix` |
 
 ```bash
 curl -F "file=@samples/sample_ssh.log" http://localhost:8000/api/analyze/file
@@ -111,6 +117,7 @@ The report tests also need Node.js and are skipped without it.
 | `backend/detection.py` | Detection rules and event correlation |
 | `backend/windows_events.py` | `.evtx` reading and Windows rules |
 | `backend/json_logs.py` | JSON field mapping |
+| `backend/flags.py` | Flag search and decoding |
 | `backend/recommendations.py` | Recommended next steps |
 | `backend/agent.py` | AI providers and fallback |
 | `backend/main.py`, `backend/security.py` | API, limits and security headers |

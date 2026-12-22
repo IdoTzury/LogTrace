@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.agent import analyze_logs
-from backend.models import AnalysisResult, AnalyzeTextRequest
+from backend.models import FLAG_PREFIX_PATTERN, AnalysisResult, AnalyzeTextRequest
 from backend.security import (
     MAX_EVTX_BYTES,
     MAX_UPLOAD_BYTES,
@@ -37,7 +37,7 @@ SAMPLES = ROOT / "samples"
 load_dotenv(ROOT / ".env")
 
 ALLOWED_EXTENSIONS = {".log", ".txt", ".csv", ".json", ".jsonl", ".ndjson", ".evtx", ".gz"}
-ALLOWED_SAMPLE_NAMES = frozenset({"apache", "ssh", "json", "windows"})
+ALLOWED_SAMPLE_NAMES = frozenset({"apache", "ssh", "json", "windows", "ctf"})
 
 # Restrict CORS to local demo origins (no wildcard + credentials).
 _DEFAULT_ORIGINS = (
@@ -101,12 +101,13 @@ async def health() -> dict[str, str]:
 async def get_sample(name: str = "apache") -> dict[str, str]:
     key = name.strip().lower()
     if key not in ALLOWED_SAMPLE_NAMES:
-        raise HTTPException(status_code=404, detail="Sample not found. Use name=apache, ssh, json or windows.")
+        raise HTTPException(status_code=404, detail="Sample not found. Use name=apache, ssh, json, windows or ctf.")
     mapping = {
         "apache": SAMPLES / "sample_apache.log",
         "ssh": SAMPLES / "sample_ssh.log",
         "json": SAMPLES / "sample_app.jsonl",
         "windows": SAMPLES / "sample_windows.jsonl",
+        "ctf": SAMPLES / "sample_ctf.log",
     }
     path = mapping[key]
     # Defense-in-depth: ensure resolved path stays under samples/
@@ -142,12 +143,15 @@ def read_log_bytes(data: bytes, filename: str) -> bytes:
 
 @app.post("/api/analyze/text", response_model=AnalysisResult)
 async def analyze_text(payload: AnalyzeTextRequest) -> AnalysisResult:
-    result = await analyze_logs(payload.text)
+    result = await analyze_logs(payload.text, flag_prefix=payload.flag_prefix)
     return AnalysisResult(**result)
 
 
 @app.post("/api/analyze/file", response_model=AnalysisResult)
-async def analyze_file(file: UploadFile = File(...)) -> AnalysisResult:
+async def analyze_file(
+    file: UploadFile = File(...),
+    flag_prefix: str = Form("", max_length=32, pattern=FLAG_PREFIX_PATTERN),
+) -> AnalysisResult:
     filename = Path(file.filename or "upload.log").name  # drop any path components
     suffix = Path(filename).suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
@@ -182,14 +186,14 @@ async def analyze_file(file: UploadFile = File(...)) -> AnalysisResult:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         note = f"{damaged} section(s) of the event log could not be read: unused space or damage." if damaged else ""
-        return AnalysisResult(**await analyze_logs(text, note))
+        return AnalysisResult(**await analyze_logs(text, note, flag_prefix))
 
     # Reject NUL-heavy binary payloads pretending to be logs.
     if raw_bytes.count(b"\x00") > 0:
         raise HTTPException(status_code=400, detail="Binary content is not allowed in log uploads.")
 
     text = raw_bytes.decode("utf-8-sig", errors="replace")
-    result = await analyze_logs(text)
+    result = await analyze_logs(text, flag_prefix=flag_prefix)
     return AnalysisResult(**result)
 
 

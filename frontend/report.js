@@ -49,6 +49,11 @@ const LogTraceReport = (() => {
       md(result.summary),
       "",
     ];
+    if (result.flags?.length) {
+      lines.push("## Flags Found", "");
+      for (const f of result.flags) lines.push(`- ${md(f.value)} (line ${md(f.line)}, ${md(f.encoding)})`);
+      lines.push("");
+    }
     if (result.recommendations?.length) {
       lines.push("## Recommended Next Steps", "");
       result.recommendations.forEach((step, i) => lines.push(`${i + 1}. ${md(step)}`));
@@ -126,6 +131,10 @@ const LogTraceReport = (() => {
 </header>
 <h2>Summary</h2>
 <p>${html(result.summary)}</p>
+${result.flags?.length ? `<h2>Flags found</h2>
+<table><thead><tr><th>Flag</th><th>Line</th><th>Encoding</th></tr></thead>
+<tbody>${result.flags.map((f) => `<tr><td class="mono">${html(f.value)}</td><td>${html(f.line)}</td>` +
+      `<td>${html(f.encoding)}</td></tr>`).join("")}</tbody></table>` : ""}
 ${steps.length ? `<h2>Recommended next steps</h2>
 <ol>${steps.map((step) => `<li>${html(step)}</li>`).join("")}</ol>` : ""}
 ${ips.length ? `<h2>Source addresses</h2>

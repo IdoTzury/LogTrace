@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from backend.detection import cap_events, heuristic_analyze, sort_events
+from backend.flags import find_flags
 from backend.json_logs import expand_json
 from backend.preprocessing import chunk_log, clean_log_text, count_non_empty_lines
 from backend.recommendations import recommend
@@ -257,9 +258,14 @@ def _resolve_provider() -> tuple[str, str | None, str]:
     return "heuristic", None, ""
 
 
-async def analyze_logs(raw_text: str, note: str = "") -> dict[str, Any]:
+async def analyze_logs(raw_text: str, note: str = "", flag_prefix: str = "") -> dict[str, Any]:
     """Analyze log text. The note, if any, is added to the end of the summary."""
-    result = await _analyze(raw_text)
+    text = await run_heavy(expand_json, raw_text)
+    result = await _analyze(text)
+    result["flags"] = [
+        {k: sanitize_text(v, MAX_EVENT_FIELD_CHARS) if isinstance(v, str) else v for k, v in flag.items()}
+        for flag in await run_heavy(find_flags, text, flag_prefix)
+    ]
     result["recommendations"] = recommend(result["timeline"])
     if note:
         result["summary"] = f"{result['summary']} {note}"
@@ -272,8 +278,7 @@ async def _heuristic(cleaned: str, lines_analyzed: int, provider: str, prefix: s
     return _normalize_result(result, lines_analyzed, provider)
 
 
-def _prepare(raw_text: str) -> tuple[str, int]:
-    text = expand_json(raw_text)
+def _prepare(text: str) -> tuple[str, int]:
     return clean_log_text(text), count_non_empty_lines(text)
 
 

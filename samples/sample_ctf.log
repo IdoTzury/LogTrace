@@ -1,0 +1,9 @@
+10.10.14.7 - - [15/Nov/2026:13:00:01 +0000] "GET / HTTP/1.1" 200 4523 "-" "Mozilla/5.0"
+10.10.14.7 - - [15/Nov/2026:13:00:09 +0000] "GET /robots.txt HTTP/1.1" 200 64 "-" "flag{user_agents_talk}"
+10.10.14.7 - - [15/Nov/2026:13:01:22 +0000] "GET /login?next=%66%6c%61%67%7Burl_encoded%7D HTTP/1.1" 200 310 "-" "Mozilla/5.0"
+10.10.14.7 - - [15/Nov/2026:13:02:40 +0000] "GET /search?q=ZmxhZ3tiYXNlNjRfaW5fYV9xdWVyeX0= HTTP/1.1" 200 98 "-" "Mozilla/5.0"
+10.10.14.7 - - [15/Nov/2026:13:03:15 +0000] "GET /../../etc/passwd HTTP/1.1" 400 12 "-" "Mozilla/5.0"
+10.10.14.7 - - [15/Nov/2026:13:04:51 +0000] "POST /shell.php?cmd=echo+NjY2YzYxNjc3Yjc0Nzc2ZjVmNmM2MTc5NjU3MjczNWY2NDY1NjU3MDdk HTTP/1.1" 200 41 "-" "curl/8.5"
+Nov 15 13:05:10 web01 app[88]: debug token synt{ebgngrq_guvegrra}
+Nov 15 13:06:02 web01 sudo: www-data : COMMAND=/usr/bin/pwsh -enc VwByAGkAdABlAC0ATwB1AHQAcAB1AHQAIAAiAGYAbABhAGcAewBwADAAdwBlAHIAcwBoAGUAbABsAF8AaQBzAF8AdQB0AGYAMQA2AH0AIgA=
+10.10.14.7 - - [15/Nov/2026:13:07:30 +0000] "GET /logout HTTP/1.1" 200 12 "-" "Mozilla/5.0"

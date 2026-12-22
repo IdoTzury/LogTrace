@@ -66,12 +66,20 @@
           ></textarea>
         </div>
 
+        <div class="filters flag-option">
+          <label>Flag prefix (optional)
+            <input type="text" id="flagPrefix" maxlength="32" pattern="[A-Za-z0-9_\-]*" placeholder="e.g. SCE for SCE{...}" spellcheck="false" autocomplete="off" />
+          </label>
+          <span class="hint">flag, CTF, HTB and THM are always checked.</span>
+        </div>
+
         <div class="toolbar">
           <button type="button" class="btn" id="analyzeBtn">Build timeline</button>
           <button type="button" class="btn btn-ghost" id="sampleApacheBtn">Sample: Apache</button>
           <button type="button" class="btn btn-ghost" id="sampleSshBtn">Sample: SSH</button>
           <button type="button" class="btn btn-ghost" id="sampleJsonBtn">Sample: JSON</button>
           <button type="button" class="btn btn-ghost" id="sampleWindowsBtn">Sample: Windows</button>
+          <button type="button" class="btn btn-ghost" id="sampleCtfBtn">Sample: CTF</button>
           <button type="button" class="btn btn-ghost" id="clearBtn">Clear</button>
         </div>
         <p class="status" id="status" role="status"></p>
@@ -104,6 +112,11 @@
           <div class="meta-row">
             <span>Provider: <span id="providerUsed">—</span></span>
           </div>
+        </div>
+
+        <div class="next-steps hidden" id="flags">
+          <h3>Flags found</h3>
+          <ul class="flag-list" id="flagList"></ul>
         </div>
 
         <div class="next-steps" id="nextSteps">

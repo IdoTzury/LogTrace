@@ -588,3 +588,36 @@ textarea.log-input:focus {
   border: 0;
   visibility: hidden;
 }
+
+.flag-option {
+  margin-top: 1rem;
+}
+
+.flag-option .hint {
+  line-height: 2.5rem;
+}
+
+.flag-option input {
+  width: 15rem;
+}
+
+.flag-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flag-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  max-width: none;
+}
+
+.flag-list code {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
