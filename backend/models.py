@@ -27,6 +27,23 @@ class Flag(BaseModel):
     excerpt: str
 
 
+class Count(BaseModel):
+    value: str
+    count: int
+
+
+class FieldStats(BaseModel):
+    name: str
+    unique: int
+    top: list[Count]
+
+
+class LogStats(BaseModel):
+    first_time: str = ""
+    last_time: str = ""
+    fields: list[FieldStats] = Field(default_factory=list)
+
+
 class AnalysisResult(BaseModel):
     summary: str
     overall_risk: RiskLevel
@@ -36,6 +53,8 @@ class AnalysisResult(BaseModel):
     provider_used: str = "heuristic"
     recommendations: list[str] = Field(default_factory=list)
     flags: list[Flag] = Field(default_factory=list)
+    stats: LogStats = Field(default_factory=LogStats)
+    log_id: str = ""
 
 
 class AnalyzeTextRequest(BaseModel):
@@ -46,3 +65,20 @@ class AnalyzeTextRequest(BaseModel):
         description="Raw log text to analyze",
     )
     flag_prefix: str = Field("", max_length=32, pattern=FLAG_PREFIX_PATTERN)
+
+
+class SearchRequest(BaseModel):
+    log_id: str = Field(..., max_length=64)
+    query: str = Field(..., min_length=1, max_length=500)
+    offset: int = Field(0, ge=0)
+
+
+class SearchMatch(BaseModel):
+    line: int
+    text: str
+
+
+class SearchResult(BaseModel):
+    total: int
+    offset: int
+    matches: list[SearchMatch]

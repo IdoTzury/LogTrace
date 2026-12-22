@@ -17,7 +17,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.agent import analyze_logs
-from backend.models import FLAG_PREFIX_PATTERN, AnalysisResult, AnalyzeTextRequest
+from backend.models import (
+    FLAG_PREFIX_PATTERN,
+    AnalysisResult,
+    AnalyzeTextRequest,
+    SearchRequest,
+    SearchResult,
+)
+from backend.search import search
 from backend.security import (
     MAX_EVTX_BYTES,
     MAX_UPLOAD_BYTES,
@@ -195,6 +202,15 @@ async def analyze_file(
     text = raw_bytes.decode("utf-8-sig", errors="replace")
     result = await analyze_logs(text, flag_prefix=flag_prefix)
     return AnalysisResult(**result)
+
+
+# POST keeps search terms out of URLs and access logs.
+@app.post("/api/search", response_model=SearchResult)
+async def search_log(payload: SearchRequest) -> SearchResult:
+    result = await run_heavy(search, payload.log_id, payload.query, payload.offset)
+    if result is None:
+        raise HTTPException(status_code=404, detail="This log is no longer in memory. Analyze it again to search it.")
+    return SearchResult(**result)
 
 
 if FRONTEND.exists():

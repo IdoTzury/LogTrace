@@ -132,6 +132,28 @@
         </div>
 
         <div class="section-head" style="margin-top: 2rem">
+          <h2>Search the whole log</h2>
+          <p>Finds lines with every word. Use "quotes" for a phrase and -word to leave lines out.</p>
+        </div>
+        <form class="filters" id="searchForm" role="search">
+          <label class="grow">Search terms
+            <input type="search" id="searchText" maxlength="500" placeholder='e.g. "POST /login" 401 -10.0.0.5' spellcheck="false" autocomplete="off" />
+          </label>
+          <button type="submit" class="btn">Search</button>
+        </form>
+        <p class="status" id="searchStatus" role="status"></p>
+        <div class="matches hidden" id="matches" tabindex="0" aria-label="Matching lines"></div>
+        <button type="button" class="btn btn-ghost hidden" id="moreBtn">Show more</button>
+
+        <div id="statsSection">
+          <div class="section-head" style="margin-top: 2rem">
+            <h2>Statistics</h2>
+            <p id="statsRange"></p>
+          </div>
+          <div class="field-stats" id="fieldStats"></div>
+        </div>
+
+        <div class="section-head" style="margin-top: 2rem">
           <h2>Timeline</h2>
           <p>Events ordered chronologically, color-coded by severity.</p>
         </div>

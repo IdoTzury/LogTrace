@@ -29,6 +29,10 @@ LogTrace searches every line for flags such as `flag{...}`, `picoCTF{...}`, `HTB
 
 It decodes URL encoding, Base64 (including PowerShell's), Base32, hex and ROT13, up to three layers deep. Flags split across several lines are not joined.
 
+## Search and statistics
+
+Search every line of the log, not only the ones a rule matched. Use `"quotes"` for a phrase and `-word` to leave lines out. LogTrace also counts the top source addresses, users, URLs, status codes, user agents and Windows event IDs; select any of them to see its lines.
+
 ## Supported logs
 
 | Format | Notes |
@@ -93,6 +97,7 @@ If the AI service fails, or the log is over about 1 MB, LogTrace uses its built-
 | `GET` | `/api/health` | Health check |
 | `GET` | `/api/sample?name=apache` | A sample log: `apache`, `ssh`, `json`, `windows` or `ctf` |
 | `POST` | `/api/analyze/text` | Analyze text sent as `{"text": "..."}`, with an optional `flag_prefix` |
+| `POST` | `/api/search` | Search a recent log: `{"log_id": "...", "query": "..."}` |
 | `POST` | `/api/analyze/file` | Analyze an uploaded file, with an optional `flag_prefix` |
 
 ```bash
@@ -101,7 +106,7 @@ curl -F "file=@samples/sample_ssh.log" http://localhost:8000/api/analyze/file
 
 ## Security
 
-Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy, limits how often analysis can be requested, and refuses requests from other websites or unknown host names (see `ALLOWED_HOSTS` in `.env.example`). The Docker container runs as a non-root user with a read-only file system.
+The three most recent logs are kept in memory for searching, and are never written to disk by LogTrace. Stop the app to clear them. Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy, limits how often analysis can be requested, and refuses requests from other websites or unknown host names (see `ALLOWED_HOSTS` in `.env.example`). The Docker container runs as a non-root user with a read-only file system.
 
 ## Development
 
@@ -118,6 +123,7 @@ The report tests also need Node.js and are skipped without it.
 | `backend/windows_events.py` | `.evtx` reading and Windows rules |
 | `backend/json_logs.py` | JSON field mapping |
 | `backend/flags.py` | Flag search and decoding |
+| `backend/search.py`, `backend/stats.py` | Whole-log search and statistics |
 | `backend/recommendations.py` | Recommended next steps |
 | `backend/agent.py` | AI providers and fallback |
 | `backend/main.py`, `backend/security.py` | API, limits and security headers |

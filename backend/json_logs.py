@@ -35,6 +35,7 @@ _STATUS_KEYS = (
     "response.status_code", "httprequest.status",
 )
 _USER_KEYS = ("user", "username", "user.name", "user_name", "useridentity.username")
+_AGENT_KEYS = ("user_agent", "http_user_agent", "useragent", "user_agent.original", "httprequest.useragent")
 _MESSAGE_KEYS = ("message", "msg", "log", "event.original")
 # Keys that wrap a list of records, such as CloudTrail's "Records".
 _LIST_KEYS = ("records", "events", "logs", "entries", "items")
@@ -48,6 +49,7 @@ class Record:
     ip: str | None = None
     user: str | None = None
     windows: WindowsEvent | None = None
+    agent: str | None = None
 
 
 def expand_json(text: str) -> str:
@@ -106,6 +108,8 @@ def parse_record(line: str) -> Record | None:
         method, url = take(_METHOD_KEYS).upper(), take(_URL_KEYS)
     status = take(_STATUS_KEYS)
 
+    # Only read here: it must stay in the searchable text below.
+    agent = next((str(fields[key]) for key in _AGENT_KEYS if fields.get(key)), None)
     is_http = bool(re.fullmatch(r"[A-Z]{3,8}", method) and url and re.fullmatch(r"\d{3}", status))
     parts = [when]
     if is_http:
@@ -123,6 +127,7 @@ def parse_record(line: str) -> Record | None:
         # For web requests, never guess the source from other fields an attacker controls.
         ip=ip or ("N/A" if is_http else None),
         user=user or None,
+        agent=agent,
     )
 
 

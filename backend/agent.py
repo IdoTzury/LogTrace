@@ -15,6 +15,7 @@ from backend.flags import find_flags
 from backend.json_logs import expand_json
 from backend.preprocessing import chunk_log, clean_log_text, count_non_empty_lines
 from backend.recommendations import recommend
+from backend.search import remember
 from backend.security import (
     MAX_EVENT_FIELD_CHARS,
     MAX_EVIDENCE_CHARS,
@@ -29,6 +30,7 @@ from backend.security import (
     sanitize_severity,
     sanitize_text,
 )
+from backend.stats import summarize
 from backend.work import run_heavy
 
 logger = logging.getLogger(__name__)
@@ -266,6 +268,8 @@ async def analyze_logs(raw_text: str, note: str = "", flag_prefix: str = "") -> 
         {k: sanitize_text(v, MAX_EVENT_FIELD_CHARS) if isinstance(v, str) else v for k, v in flag.items()}
         for flag in await run_heavy(find_flags, text, flag_prefix)
     ]
+    result["stats"] = await run_heavy(summarize, text)
+    result["log_id"] = remember(text)
     result["recommendations"] = recommend(result["timeline"])
     if note:
         result["summary"] = f"{result['summary']} {note}"

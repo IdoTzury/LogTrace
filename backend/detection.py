@@ -49,12 +49,12 @@ _ACCESS_LOG_RE = re.compile(r"\S+ \S+ [^\[\"]{1,200}\[\d{2}/[A-Za-z]{3}/\d{4}:")
 _QUOTED_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 _FROM_RE = re.compile(r"\bfrom ([0-9A-Fa-f:.]+)(?![\w.:])")
 _RHOST_RE = re.compile(r"\brhost=([0-9A-Fa-f:.]+)")
-_USER_RE = re.compile(
+USER_RE = re.compile(
     r"(?:for (?:invalid user )?|invalid user |\buser=)(?P<user>[\w.@$-]+)", re.I
 )
 
 
-def _extract_ip(line: str) -> str:
+def extract_ip(line: str) -> str:
     for pattern in (_IPV4_RE, _IPV6_RE):
         for match in pattern.finditer(line):
             try:
@@ -65,7 +65,7 @@ def _extract_ip(line: str) -> str:
     return "N/A"
 
 
-def _match_request(line: str) -> re.Match | None:
+def match_request(line: str) -> re.Match | None:
     """Match the first quoted request only.
 
     Trying every quote would take quadratic time on a line full of them, and would let a
@@ -75,7 +75,7 @@ def _match_request(line: str) -> re.Match | None:
     return _HTTP_RE.match(line, start.start()) if start else None
 
 
-def _login_source(line: str) -> str | None:
+def login_source(line: str) -> str | None:
     """Source address of a login message.
 
     The user name comes from the attacker and may itself contain "from 8.8.8.8". The real
@@ -261,12 +261,12 @@ _POST_COMPROMISE = Rule(
     re.compile(r"(?!)"), "Critical", "Activity after suspected compromise", "Follow-up request."
 )
 
-_FAILURE_KINDS = (
+FAILURE_KINDS = (
     ("password", re.compile(r"(failed password|login[ _=-]?fail(ed|ure)|failed[ _-]login)", re.I)),
     ("pam", re.compile(r"authentication failure", re.I)),
     ("user", re.compile(r"invalid user", re.I)),
 )
-_ACCEPTED_RE = re.compile(r"\baccepted (?P<method>[\w/-]+) for (?P<user>\S+)", re.I)
+ACCEPTED_RE = re.compile(r"\baccepted (?P<method>[\w/-]+) for (?P<user>\S+)", re.I)
 _LOGIN_OK_RE = re.compile(
     r"(\blogin[ _-]?(success|succeeded)|login=success|\bsuccessful[ _-]login|\blogged in\b)", re.I
 )
@@ -357,13 +357,13 @@ class Scanner:
         self.user = record.user if record else None
         timestamp, when = self.clock.parse(line)
         when = when or self.clock.last or datetime.min
-        ip = (record.ip if record else None) or _extract_ip(line)
+        ip = (record.ip if record else None) or extract_ip(line)
         if record and record.windows:
             self._scan_windows((raw, timestamp, when), ip, record.windows)
             return
         # Attackers URL-encode payloads, sometimes twice.
         decoded = unquote_plus(unquote_plus(line)) if "%" in line or "+" in line else line
-        http = _match_request(line)
+        http = match_request(line)
         at = (raw, timestamp, when)
 
         if not http and not record and _ACCESS_LOG_RE.match(line):
@@ -444,10 +444,10 @@ class Scanner:
                 return self._login_success(at, ip, path, "The web login", self.user)
             return False
 
-        accepted = _ACCEPTED_RE.search(line)
-        failures = [(m.start(), kind) for kind, p in _FAILURE_KINDS if (m := p.search(line))]
+        accepted = ACCEPTED_RE.search(line)
+        failures = [(m.start(), kind) for kind, p in FAILURE_KINDS if (m := p.search(line))]
         if (accepted or failures) and not ip_known:
-            ip = _login_source(line) or ip
+            ip = login_source(line) or ip
         # The user name can contain either phrase; the message type is the one that comes first.
         if accepted and not (failures and min(failures)[0] < accepted.start()):
             user, method = accepted["user"], accepted["method"].lower()
@@ -462,9 +462,9 @@ class Scanner:
             return True
 
         if failures:
-            user = _USER_RE.search(line)
+            user = USER_RE.search(line)
             name = self.user or (user["user"] if user else None)
-            # Keep the order of _FAILURE_KINDS, not of the line.
+            # Keep the order of FAILURE_KINDS, not of the line.
             self._login_failure(at, ip, failures[0][1], name, "host")
             return True
 

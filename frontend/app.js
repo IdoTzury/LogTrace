@@ -135,8 +135,95 @@
     $("filterText").value = "";
     $("filters").classList.toggle("hidden", !events.length);
 
+    searchNumber += 1;
+    clearSearch();
+    renderStats(data.stats);
     renderTimeline();
     results.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** Tables of the most common values. Clicking a value searches the log for it. */
+  function renderStats(stats) {
+    const fields = stats?.fields || [];
+    $("statsSection").classList.toggle("hidden", !fields.length);
+    $("statsRange").textContent = stats?.first_time
+      ? `From ${stats.first_time} to ${stats.last_time}. Select a value to search for it.`
+      : "Select a value to search for it.";
+    $("fieldStats").replaceChildren(
+      ...fields.map((field) => {
+        const box = document.createElement("div");
+        const title = document.createElement("h3");
+        title.textContent = `${field.name} (${field.unique.toLocaleString("en")})`;
+        const list = document.createElement("ol");
+        for (const { value, count } of field.top) {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = value;
+          button.title = value;
+          button.addEventListener("click", () => {
+            const phrase = value.replace(/"/g, " ").trim();
+            $("searchText").value = field.name === "Windows event IDs" ? `EventID": ${value},` : `"${phrase}"`;
+            runSearch(0);
+            $("searchForm").scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          const number = document.createElement("span");
+          number.textContent = count.toLocaleString("en");
+          item.append(button, number);
+          list.append(item);
+        }
+        box.append(title, list);
+        return box;
+      })
+    );
+  }
+
+  function clearSearch() {
+    $("searchText").value = "";
+    $("searchStatus").textContent = "";
+    $("matches").replaceChildren();
+    $("matches").classList.add("hidden");
+    $("moreBtn").classList.add("hidden");
+  }
+
+  let searchNumber = 0;
+  let shownMatches = 0;
+
+  async function runSearch(offset) {
+    const query = $("searchText").value.trim();
+    if (!query || !lastResult?.log_id) return;
+    const current = ++searchNumber; // ignore answers to older searches
+    const status = $("searchStatus");
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ log_id: lastResult.log_id, query, offset }),
+      });
+      const data = await res.json();
+      if (current !== searchNumber) return;
+      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Search failed");
+      const rows = data.matches.map((match) => {
+        const row = document.createElement("div");
+        const number = document.createElement("span");
+        number.textContent = match.line;
+        const text = document.createElement("code");
+        text.textContent = match.text;
+        row.append(number, text);
+        return row;
+      });
+      if (offset) $("matches").append(...rows);
+      else $("matches").replaceChildren(...rows);
+      shownMatches = offset + rows.length;
+      $("matches").classList.toggle("hidden", !shownMatches);
+      $("moreBtn").classList.toggle("hidden", shownMatches >= data.total);
+      status.classList.remove("error");
+      status.textContent = `${data.total.toLocaleString("en")} matching line(s), showing ${shownMatches.toLocaleString("en")}.`;
+    } catch (err) {
+      if (current !== searchNumber) return;
+      status.classList.add("error");
+      status.textContent = err.message || String(err);
+    }
   }
 
   function matchesFilters(event) {
@@ -300,6 +387,12 @@
     $(id).addEventListener("input", renderTimeline)
   );
 
+  $("searchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runSearch(0);
+  });
+  $("moreBtn").addEventListener("click", () => runSearch(shownMatches));
+
   $("analyzeBtn").addEventListener("click", analyze);
   $("loadSampleBtn").addEventListener("click", () =>
     loadSample("apache").catch((err) => setStatus(err.message, true))
@@ -343,7 +436,7 @@
     if (!lastResult) return;
     downloadBlob(
       "incident-timeline.json",
-      JSON.stringify(lastResult, null, 2),
+      JSON.stringify({ ...lastResult, log_id: undefined }, null, 2),
       "application/json"
     );
   });
