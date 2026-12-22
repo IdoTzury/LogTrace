@@ -4,11 +4,7 @@
 
 It is a lightweight, local alternative to an ELK stack for quick log investigations: one command, no database, no API key. It works offline and analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
 
-## Screenshots
-
-![LogTrace start page](docs/ui.png)
-
-![LogTrace showing a Windows account takeover](docs/example-windows.png)
+![Timeline of a Windows account takeover: failed logins, a successful login, then an encoded PowerShell command with its decoded text](docs/timeline.png)
 
 ## What it finds
 
@@ -28,6 +24,8 @@ Web attacks that the server rejected are ranked below ones it answered.
 Search every line of the log, not only the ones a rule matched. Use `"quotes"` for a phrase and `-word` to leave lines out. LogTrace also counts the top source addresses, users, URLs, status codes, user agents and Windows event IDs; select any of them to see its lines.
 
 When an event contains encoded text, such as a PowerShell `-enc` command or a URL-encoded attack, the readable version is shown below the evidence.
+
+![Search results for a login page, above the top addresses, URLs and status codes](docs/search.png)
 
 ## Supported logs
 
@@ -52,23 +50,27 @@ cd LogTrace
 docker compose up --build
 ```
 
-Open <http://localhost:8000> and click **Sample: Windows**, then **Build timeline**. Set `PORT` to use a different port.
+Open <http://localhost:8000> and click **Sample: Windows**, then **Build timeline**. To use another port, put `PORT=9000` in a file named `.env` first.
+
+![Start page with a file drop area, a text box and sample logs](docs/ui.png)
 
 ### Python 3.10 or newer
 
 ```bash
+git clone https://github.com/IdoTzury/LogTrace.git
+cd LogTrace
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/uvicorn backend.main:app --port 8000
 ```
 
-On Windows, use `.venv\Scripts\` instead of `.venv/bin/`.
+Open <http://localhost:8000>. On Windows, use `.venv\Scripts\` instead of `.venv/bin/`.
 
 ## Reports
 
 Export the result as a printable HTML report, a PDF (through your browser's print dialog), Markdown or JSON. Reports include the summary, recommended next steps, source addresses and the full timeline with evidence.
 
-![A LogTrace incident report](docs/report.png)
+![Incident report with a summary, recommended next steps and source addresses](docs/report.png)
 
 ## Optional: AI analysis
 
@@ -93,8 +95,8 @@ If the AI service fails, or the log is over about 1 MB, LogTrace uses its built-
 | `GET` | `/api/health` | Health check |
 | `GET` | `/api/sample?name=apache` | A sample log: `apache`, `ssh`, `json`, `windows` or `ctf` |
 | `POST` | `/api/analyze/text` | Analyze text sent as `{"text": "..."}`, with an optional `flag_prefix` |
-| `POST` | `/api/search` | Search a recent log: `{"log_id": "...", "query": "..."}` |
-| `POST` | `/api/analyze/file` | Analyze an uploaded file, with an optional `flag_prefix` |
+| `POST` | `/api/analyze/file` | Analyze an uploaded file sent as the form field `file`, with an optional `flag_prefix` |
+| `POST` | `/api/search` | Search a recent log with `{"log_id": "...", "query": "..."}`. The analysis result contains the `log_id` |
 
 ```bash
 curl -F "file=@samples/sample_ssh.log" http://localhost:8000/api/analyze/file
@@ -102,7 +104,9 @@ curl -F "file=@samples/sample_ssh.log" http://localhost:8000/api/analyze/file
 
 ## Security
 
-The three most recent logs are kept in memory for searching, and are never written to disk by LogTrace. Stop the app to clear them. Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy, limits how often analysis can be requested, and refuses requests from other websites or unknown host names (see `ALLOWED_HOSTS` in `.env.example`). The Docker container runs as a non-root user with a read-only file system.
+The three most recent logs are kept in memory for searching, and LogTrace never writes them to disk. Stop the app to clear them.
+
+Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy, limits how often analysis can be requested, and refuses requests from other websites or unknown host names (see `ALLOWED_HOSTS` in `.env.example`). The Docker container runs as a non-root user with a read-only file system.
 
 ## Development
 

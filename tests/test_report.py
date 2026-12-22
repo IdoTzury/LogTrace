@@ -74,3 +74,11 @@ def test_empty_report():
     report = build({"summary": "Nothing", "overall_risk": "Low", "timeline": []})
     assert "No suspicious events" in report["html"]
     assert "Source addresses" not in report["html"]
+
+
+@needs_node
+def test_analyzer_names_are_plain_words():
+    base = {"summary": "", "overall_risk": "Low", "timeline": []}
+    assert "built-in rules</dd>" in build({**base, "provider_used": "heuristic"})["html"]
+    fallback = build({**base, "provider_used": "heuristic(fallback-from-gemini)"})["html"]
+    assert "built-in rules (gemini was unavailable)" in fallback

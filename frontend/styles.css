@@ -582,7 +582,8 @@ textarea.log-input:focus {
 .evidence {
   margin: 0.6rem 0 0;
   padding: 0.6rem 0.75rem;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border-left: 2px solid var(--line);
   background: rgba(255, 255, 255, 0.6);
   font-family: var(--font-mono);
@@ -748,4 +749,9 @@ textarea.log-input:focus {
 
 .decoded dd:last-child {
   margin-bottom: 0;
+}
+
+#searchForm .btn {
+  height: 2.5rem;
+  padding-block: 0;
 }

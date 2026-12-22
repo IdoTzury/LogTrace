@@ -17,6 +17,13 @@ const LogTraceReport = (() => {
     return [...rows.values()].sort((a, b) => RANK[b.severity] - RANK[a.severity] || b.events - a.events);
   }
 
+  /** Plain name for the "provider_used" value from the API. */
+  function analyzer(provider) {
+    const fallback = /^heuristic\(fallback-from-(\w+)\)$/.exec(provider || "");
+    if (fallback) return `built-in rules (${fallback[1]} was unavailable)`;
+    return { heuristic: "built-in rules", gemini: "Gemini", openai: "OpenAI" }[provider] || provider;
+  }
+
   // Log content is attacker-controlled: stop it from becoming markup in the report.
   function md(value) {
     return String(value ?? "")
@@ -42,7 +49,7 @@ const LogTraceReport = (() => {
       `**Overall risk:** ${md(result.overall_risk)}`,
       `**Lines analyzed:** ${md(result.lines_analyzed)}`,
       `**Suspicious events:** ${md(result.suspicious_events)}`,
-      `**Provider:** ${md(result.provider_used)}`,
+      `**Analyzed by:** ${md(analyzer(result.provider_used))}`,
       "",
       "## Executive Summary",
       "",
@@ -127,7 +134,7 @@ const LogTraceReport = (() => {
 <div><dt>Overall risk</dt><dd class="${tone(result.overall_risk)}">${html(result.overall_risk)}</dd></div>
 <div><dt>Suspicious events</dt><dd>${html(result.suspicious_events)}</dd></div>
 <div><dt>Lines analyzed</dt><dd>${html(result.lines_analyzed)}</dd></div>
-<div><dt>Analyzed by</dt><dd>${html(result.provider_used)}</dd></div>
+<div><dt>Analyzed by</dt><dd>${html(analyzer(result.provider_used))}</dd></div>
 </dl>
 </header>
 <h2>Summary</h2>
@@ -154,7 +161,7 @@ ${events.map((e) => `<article><h3>${html(e.event_title)}</h3>
 `;
   }
 
-  return { sources, toMarkdown, toHtml };
+  return { analyzer, sources, toMarkdown, toHtml };
 })();
 
 if (typeof module !== "undefined") module.exports = LogTraceReport;

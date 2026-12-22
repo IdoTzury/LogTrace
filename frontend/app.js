@@ -21,6 +21,10 @@
     statusEl.classList.toggle("error", Boolean(isError));
   }
 
+  function plural(count, noun) {
+    return `${count.toLocaleString("en")} ${noun}${count === 1 ? "" : "s"}`;
+  }
+
   function clearFileSelection() {
     selectedFile = null;
     fileInput.value = "";
@@ -98,7 +102,7 @@
     riskEl.className = `value risk-${risk}`;
 
     $("summaryText").textContent = data.summary || "";
-    $("providerUsed").textContent = data.provider_used || "—";
+    $("providerUsed").textContent = LogTraceReport.analyzer(data.provider_used) || "—";
 
     const flags = Array.isArray(data.flags) ? data.flags : [];
     $("flags").classList.toggle("hidden", !flags.length);
@@ -218,7 +222,7 @@
       $("matches").classList.toggle("hidden", !shownMatches);
       $("moreBtn").classList.toggle("hidden", shownMatches >= data.total);
       status.classList.remove("error");
-      status.textContent = `${data.total.toLocaleString("en")} matching line(s), showing ${shownMatches.toLocaleString("en")}.`;
+      status.textContent = `${plural(data.total, "matching line")}, showing ${shownMatches.toLocaleString("en")}.`;
     } catch (err) {
       if (current !== searchNumber) return;
       status.classList.add("error");
@@ -347,7 +351,7 @@
       const data = await res.json();
       renderResults(data);
       setStatus(
-        `Done — ${data.flags?.length || 0} flag(s), ${data.suspicious_events} event(s), risk ${data.overall_risk} via ${data.provider_used}.`
+        `Done: ${plural(data.suspicious_events, "event")}, ${plural(data.flags?.length || 0, "flag")}, ${data.overall_risk.toLowerCase()} risk.`
       );
     } catch (err) {
       setStatus(err.message || String(err), true);
