@@ -7,9 +7,11 @@ import time
 from collections import defaultdict, deque
 from threading import Lock
 from typing import Deque
+from urllib.parse import urlsplit
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 # --- Limits ---
@@ -26,6 +28,10 @@ MAX_EVIDENCE_CHARS = 500
 MAX_IP_CHARS = 64
 MAX_TIMESTAMP_CHARS = 64
 MAX_PROVIDER_CHARS = 80
+
+# Whole request bodies, checked before anything is parsed or written to disk.
+MAX_TEXT_BODY_BYTES = 16 * 1024 * 1024  # JSON escaping makes the body larger than the text
+MAX_FILE_BODY_BYTES = MAX_EVTX_BYTES + 64 * 1024
 
 SEVERITIES = frozenset({"Info", "Warning", "Critical"})
 RISKS = frozenset({"Low", "Medium", "High", "Critical"})
@@ -71,6 +77,55 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class BodyLimitMiddleware:
+    """Stop reading a request as soon as its body passes the limit."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = MAX_FILE_BODY_BYTES if scope["path"].startswith("/api/analyze/file") else MAX_TEXT_BODY_BYTES
+        too_large = HTTPException(status_code=413, detail="Request is too large.")
+        declared = dict(scope["headers"]).get(b"content-length", b"0")
+        if not declared.isdigit() or int(declared) > limit:
+            response = JSONResponse({"detail": too_large.detail}, status_code=413)
+            await response(scope, receive, send)
+            return
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:  # chunked bodies declare no length
+                raise too_large
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+class SameOriginMiddleware(BaseHTTPMiddleware):
+    """Refuse analysis requests sent by other websites open in the user's browser."""
+
+    def __init__(self, app, allowed_origins: list[str]):
+        super().__init__(app)
+        self.allowed_origins = frozenset(allowed_origins)
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        origin = request.headers.get("origin")
+        if (
+            request.method == "POST"
+            and origin is not None
+            and origin not in self.allowed_origins
+            and urlsplit(origin).netloc != request.headers.get("host")
+        ):
+            return JSONResponse({"detail": "Requests from other sites are not allowed."}, status_code=403)
+        return await call_next(request)
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Simple in-memory per-IP rate limiter for analysis endpoints."""
 
@@ -90,6 +145,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     def _allowed(self, key: str) -> bool:
         now = time.monotonic()
         with self._lock:
+            if len(self._hits) > 10_000:  # forget idle clients so memory can't grow forever
+                active = {k: v for k, v in self._hits.items() if v and v[-1] >= now - self.window_sec}
+                self._hits = defaultdict(deque, active)
             bucket = self._hits[key]
             cutoff = now - self.window_sec
             while bucket and bucket[0] < cutoff:

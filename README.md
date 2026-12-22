@@ -95,7 +95,7 @@ curl -F "file=@samples/sample_ssh.log" http://localhost:8000/api/analyze/file
 
 ## Security
 
-Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy and limits how often analysis can be requested. The Docker container runs as a non-root user with a read-only file system.
+Uploaded logs are treated as hostile input. LogTrace limits upload and unpacked sizes, never renders log content as HTML, escapes it in reports, and marks it as untrusted data in AI prompts. It also sets a Content Security Policy, limits how often analysis can be requested, and refuses requests from other websites or unknown host names (see `ALLOWED_HOSTS` in `.env.example`). The Docker container runs as a non-root user with a read-only file system.
 
 ## Development
 

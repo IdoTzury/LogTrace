@@ -27,7 +27,7 @@ def heuristic(monkeypatch):
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr("backend.security.RateLimitMiddleware._allowed", lambda *_: True)
-    return TestClient(app)
+    return TestClient(app, base_url="http://localhost")
 
 
 def fixture(name: str) -> bytes:

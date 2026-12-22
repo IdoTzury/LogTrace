@@ -43,6 +43,12 @@ _HTTP_RE = re.compile(
     # Quotes inside a request are backslash-escaped, which keeps this match linear.
     r'"(?P<method>[A-Z]{3,8}) (?P<target>(?:[^"\\]|\\.)*)" (?P<status>\d{3})\b'
 )
+_HTTP_START_RE = re.compile(r'"[A-Z]{3,8} ')
+# Start of an Apache or nginx access log line: client, identity, user, [time].
+_ACCESS_LOG_RE = re.compile(r"\S+ \S+ [^\[\"]{1,200}\[\d{2}/[A-Za-z]{3}/\d{4}:")
+_QUOTED_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+_FROM_RE = re.compile(r"\bfrom ([0-9A-Fa-f:.]+)(?![\w.:])")
+_RHOST_RE = re.compile(r"\brhost=([0-9A-Fa-f:.]+)")
 _USER_RE = re.compile(
     r"(?:for (?:invalid user )?|invalid user |\buser=)(?P<user>[\w.@$-]+)", re.I
 )
@@ -57,6 +63,31 @@ def _extract_ip(line: str) -> str:
                 continue
             return match.group(0)
     return "N/A"
+
+
+def _match_request(line: str) -> re.Match | None:
+    """Match the first quoted request only.
+
+    Trying every quote would take quadratic time on a line full of them, and would let a
+    later field, such as the user agent, pose as the request.
+    """
+    start = _HTTP_START_RE.search(line)
+    return _HTTP_RE.match(line, start.start()) if start else None
+
+
+def _login_source(line: str) -> str | None:
+    """Source address of a login message.
+
+    The user name comes from the attacker and may itself contain "from 8.8.8.8". The real
+    address is written after it, so the last "from" is the one to trust.
+    """
+    rhost = _RHOST_RE.search(line)
+    for candidate in ([rhost[1]] if rhost else _FROM_RE.findall(line)[::-1]):
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            continue
+    return None
 
 
 class Clock:
@@ -332,10 +363,21 @@ class Scanner:
             return
         # Attackers URL-encode payloads, sometimes twice.
         decoded = unquote_plus(unquote_plus(line)) if "%" in line or "+" in line else line
-        http = _HTTP_RE.search(line)
+        http = _match_request(line)
         at = (raw, timestamp, when)
 
-        if self._scan_login(at, line, ip, http):
+        if not http and not record and _ACCESS_LOG_RE.match(line):
+            # A malformed web request. Everything after the client address is attacker-written,
+            # so it must not be read as a login or a host command.
+            quoted = _QUOTED_RE.search(line)
+            request = unquote_plus(unquote_plus(quoted[1])) if quoted else ""
+            for rule in _INJECTION_RULES + _URL_RULES:
+                if rule.matches(request):
+                    self._report(rule, at, ip, None)
+                    return
+            return
+
+        if self._scan_login(at, line, ip, http, bool(record and record.ip)):
             return
 
         status = int(http["status"]) if http else None
@@ -386,7 +428,9 @@ class Scanner:
                 "Confirm this was expected.", ip,
             ).add(*at)
 
-    def _scan_login(self, at: tuple, line: str, ip: str, http: re.Match | None) -> bool:
+    def _scan_login(
+        self, at: tuple, line: str, ip: str, http: re.Match | None, ip_known: bool = False
+    ) -> bool:
         raw, timestamp, when = at
         if http:
             path = http["target"].split("?")[0].lower()
@@ -401,7 +445,11 @@ class Scanner:
             return False
 
         accepted = _ACCEPTED_RE.search(line)
-        if accepted:
+        failures = [(m.start(), kind) for kind, p in _FAILURE_KINDS if (m := p.search(line))]
+        if (accepted or failures) and not ip_known:
+            ip = _login_source(line) or ip
+        # The user name can contain either phrase; the message type is the one that comes first.
+        if accepted and not (failures and min(failures)[0] < accepted.start()):
             user, method = accepted["user"], accepted["method"].lower()
             if self._login_success(at, ip, "host", f"{method} login as {user}", user):
                 return True
@@ -413,12 +461,12 @@ class Scanner:
                 group.add(raw, timestamp, when)
             return True
 
-        for kind, pattern in _FAILURE_KINDS:
-            if pattern.search(line):
-                user = _USER_RE.search(line)
-                name = self.user or (user["user"] if user else None)
-                self._login_failure(at, ip, kind, name, "host")
-                return True
+        if failures:
+            user = _USER_RE.search(line)
+            name = self.user or (user["user"] if user else None)
+            # Keep the order of _FAILURE_KINDS, not of the line.
+            self._login_failure(at, ip, failures[0][1], name, "host")
+            return True
 
         if _LOGIN_OK_RE.search(line):
             return self._login_success(at, ip, "host", "The login", self.user)

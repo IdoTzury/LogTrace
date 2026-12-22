@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -29,6 +28,7 @@ from backend.security import (
     sanitize_severity,
     sanitize_text,
 )
+from backend.work import run_heavy
 
 logger = logging.getLogger(__name__)
 
@@ -267,15 +267,18 @@ async def analyze_logs(raw_text: str, note: str = "") -> dict[str, Any]:
 
 
 async def _heuristic(cleaned: str, lines_analyzed: int, provider: str, prefix: str = "") -> dict[str, Any]:
-    result = await asyncio.to_thread(heuristic_analyze, cleaned, lines_analyzed)
+    result = await run_heavy(heuristic_analyze, cleaned, lines_analyzed)
     result["summary"] = prefix + result["summary"]
     return _normalize_result(result, lines_analyzed, provider)
 
 
+def _prepare(raw_text: str) -> tuple[str, int]:
+    text = expand_json(raw_text)
+    return clean_log_text(text), count_non_empty_lines(text)
+
+
 async def _analyze(raw_text: str) -> dict[str, Any]:
-    raw_text = expand_json(raw_text)
-    cleaned = clean_log_text(raw_text)
-    lines_analyzed = count_non_empty_lines(raw_text)
+    cleaned, lines_analyzed = await run_heavy(_prepare, raw_text)
 
     if not cleaned:
         return {

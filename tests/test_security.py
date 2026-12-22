@@ -17,7 +17,7 @@ from backend.security import (
     sanitize_text,
 )
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_security_headers_present():
@@ -116,7 +116,7 @@ def test_sanitize_text_truncates():
 
 
 def test_rate_limit_analyze_endpoints():
-    limited = TestClient(app)
+    limited = TestClient(app, base_url="http://localhost")
     payload = {"text": "GET /index.html 200"}
     codes = []
     for _ in range(35):

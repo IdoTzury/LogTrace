@@ -3,7 +3,8 @@ services:
     build: .
     image: logtrace
     ports:
-      # Local access only. Change 127.0.0.1 to expose it on your network.
+      # Local access only. Change 127.0.0.1 to expose it on your network,
+      # and add the host name to ALLOWED_HOSTS in .env.
       - "127.0.0.1:${PORT:-8000}:8000"
     env_file:
       - path: .env

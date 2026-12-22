@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import gzip
 import os
 import zlib
@@ -11,7 +10,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -20,11 +21,14 @@ from backend.models import AnalysisResult, AnalyzeTextRequest
 from backend.security import (
     MAX_EVTX_BYTES,
     MAX_UPLOAD_BYTES,
+    BodyLimitMiddleware,
     RateLimitMiddleware,
+    SameOriginMiddleware,
     SecurityHeadersMiddleware,
     is_probably_text_upload,
 )
 from backend.windows_events import evtx_to_json_lines
+from backend.work import run_heavy
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend"
@@ -45,16 +49,25 @@ _DEFAULT_ORIGINS = (
 _cors_env = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
 ALLOW_ORIGINS = [o.strip() for o in _cors_env.split(",") if o.strip()] or list(_DEFAULT_ORIGINS)
 
+# Refusing unknown host names stops DNS rebinding, where another website points its own name here.
+ALLOWED_HOSTS = [
+    h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()
+] or ["localhost", "127.0.0.1"]
+API_DOCS = os.getenv("ENABLE_API_DOCS", "0") == "1"
+
 app = FastAPI(
     title="Log Forensics Timeline Builder",
     description="AI-assisted DFIR log analysis and chronological incident timeline.",
     version="1.1.0",
-    docs_url="/docs" if os.getenv("ENABLE_API_DOCS", "1") == "1" else None,
-    redoc_url="/redoc" if os.getenv("ENABLE_API_DOCS", "1") == "1" else None,
+    docs_url="/docs" if API_DOCS else None,
+    redoc_url="/redoc" if API_DOCS else None,
+    openapi_url="/openapi.json" if API_DOCS else None,
 )
 
 # Middleware is applied in reverse add-order (last added = outermost).
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(SameOriginMiddleware, allowed_origins=ALLOW_ORIGINS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOW_ORIGINS,
@@ -62,7 +75,15 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Accept"],
 )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say what is wrong without echoing the submitted log back."""
+    detail = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.exception_handler(Exception)
@@ -151,13 +172,13 @@ async def analyze_file(file: UploadFile = File(...)) -> AnalysisResult:
             raise HTTPException(status_code=400, detail=f"File exceeds {limit // 2**20} MB limit.")
         chunks.append(piece)
 
-    raw_bytes = await asyncio.to_thread(read_log_bytes, b"".join(chunks), filename)
+    raw_bytes = await run_heavy(read_log_bytes, b"".join(chunks), filename)
     if not raw_bytes.strip():
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     if is_evtx_name(filename):
         try:
-            text, damaged = await asyncio.to_thread(evtx_to_json_lines, raw_bytes)
+            text, damaged = await run_heavy(evtx_to_json_lines, raw_bytes)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         note = f"{damaged} section(s) of the event log could not be read: unused space or damage." if damaged else ""
