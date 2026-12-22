@@ -17,6 +17,8 @@ from backend.preprocessing import chunk_log, clean_log_text, count_non_empty_lin
 from backend.recommendations import recommend
 from backend.search import remember
 from backend.security import (
+    MAX_DECODED_CHARS,
+    MAX_DECODED_ITEMS,
     MAX_EVENT_FIELD_CHARS,
     MAX_EVIDENCE_CHARS,
     MAX_EVIDENCE_LINES,
@@ -118,6 +120,9 @@ def _normalize_result(data: dict[str, Any], lines_analyzed: int, provider: str) 
         evidence = item.get("evidence")
         if not isinstance(evidence, list):
             evidence = []
+        decoded = item.get("decoded")
+        if not isinstance(decoded, list):
+            decoded = []
         normalized_events.append(
             {
                 "timestamp": sanitize_text(item.get("timestamp") or "N/A", MAX_TIMESTAMP_CHARS),
@@ -129,6 +134,13 @@ def _normalize_result(data: dict[str, Any], lines_analyzed: int, provider: str) 
                 "description": sanitize_text(item.get("description") or "", MAX_EVENT_FIELD_CHARS),
                 "evidence": [
                     sanitize_text(line, MAX_EVIDENCE_CHARS) for line in evidence[:MAX_EVIDENCE_LINES]
+                ],
+                "decoded": [
+                    {
+                        "encoding": sanitize_text(d.get("encoding"), MAX_TITLE_CHARS),
+                        "text": sanitize_text(d.get("text"), MAX_DECODED_CHARS),
+                    }
+                    for d in decoded[:MAX_DECODED_ITEMS] if isinstance(d, dict)
                 ],
             }
         )

@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote_plus
 
+from backend.flags import reveal
 from backend.json_logs import parse_record
+from backend.security import MAX_DECODED_CHARS, MAX_DECODED_ITEMS
 from backend.windows_events import (
     INTERACTIVE_LOGONS,
     WindowsEvent,
@@ -290,6 +292,7 @@ class Group:
     last_timestamp: str
     count: int = 0
     evidence: list[str] = field(default_factory=list)
+    decoded: list[dict[str, str]] = field(default_factory=list)
 
     def add(self, line: str, timestamp: str, when: datetime) -> None:
         self.count += 1
@@ -299,6 +302,10 @@ class Group:
             self.last, self.last_timestamp = when, timestamp
         if len(self.evidence) < MAX_EVIDENCE_LINES:
             self.evidence.append(line[:MAX_EVIDENCE_CHARS])
+            # Decode the full line: long commands are cut off in the evidence.
+            for item in reveal(line, MAX_DECODED_ITEMS, MAX_DECODED_CHARS):
+                if item not in self.decoded and len(self.decoded) < MAX_DECODED_ITEMS:
+                    self.decoded.append(item)
 
     def to_event(self) -> dict:
         parts = [self.explanation]
@@ -311,6 +318,7 @@ class Group:
             "event_title": self.title,
             "description": " ".join(parts),
             "evidence": self.evidence,
+            "decoded": self.decoded,
         }
 
 

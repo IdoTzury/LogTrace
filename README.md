@@ -2,7 +2,7 @@
 
 **Turn raw logs into an incident timeline.** Drop in a web, SSH, JSON or Windows event log, and LogTrace shows what the attacker did, in order, with the matching log lines and what to do next.
 
-It is a lightweight, local alternative to an ELK stack for CTFs and quick log investigations: one command, no database, no API key. It analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
+It is a lightweight, local alternative to an ELK stack for CTFs and quick log investigations: one command, no database, no API key. It works offline and analyzes one file at a time, so it does not replace ELK for collecting and searching logs continuously.
 
 ## Screenshots
 
@@ -28,6 +28,8 @@ Web attacks that the server rejected are ranked below ones it answered.
 LogTrace searches every line for flags such as `flag{...}`, `picoCTF{...}`, `HTB{...}` and `THM{...}`, and shows the line number and how each one was hidden. For other events, enter the flag prefix before you analyze.
 
 It decodes URL encoding, Base64 (including PowerShell's), Base32, hex and ROT13, up to three layers deep. Flags split across several lines are not joined.
+
+The same decoding is used on evidence: when an event contains encoded text, such as a PowerShell `-enc` command, the readable version is shown below it.
 
 ## Search and statistics
 
@@ -122,7 +124,7 @@ The report tests also need Node.js and are skipped without it.
 | `backend/detection.py` | Detection rules and event correlation |
 | `backend/windows_events.py` | `.evtx` reading and Windows rules |
 | `backend/json_logs.py` | JSON field mapping |
-| `backend/flags.py` | Flag search and decoding |
+| `backend/flags.py` | Flag search, and decoding of evidence |
 | `backend/search.py`, `backend/stats.py` | Whole-log search and statistics |
 | `backend/recommendations.py` | Recommended next steps |
 | `backend/agent.py` | AI providers and fallback |
@@ -133,4 +135,4 @@ Built with FastAPI and plain JavaScript. `.evtx` parsing uses [evtx](https://git
 
 ## License
 
-[MIT](LICENSE). The sample logs in `tests/fixtures/` have their own license, noted there.
+[MIT](LICENSE). The sample logs in `tests/fixtures/` have their own license, noted there. The fonts in `frontend/fonts/` use the SIL Open Font License.

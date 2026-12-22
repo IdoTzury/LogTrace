@@ -11,6 +11,11 @@ Severity = Literal["Info", "Warning", "Critical"]
 RiskLevel = Literal["Low", "Medium", "High", "Critical"]
 
 
+class Decoded(BaseModel):
+    encoding: str
+    text: str
+
+
 class TimelineEvent(BaseModel):
     timestamp: str
     severity: Severity
@@ -18,6 +23,7 @@ class TimelineEvent(BaseModel):
     event_title: str
     description: str
     evidence: list[str] = Field(default_factory=list)
+    decoded: list[Decoded] = Field(default_factory=list)
 
 
 class Flag(BaseModel):

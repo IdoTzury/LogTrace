@@ -232,7 +232,7 @@
     const query = $("filterText").value.trim().toLowerCase();
     if (severity && event.severity !== severity) return false;
     if (ip && (event.source_ip || "N/A") !== ip) return false;
-    const text = [event.event_title, event.description, ...(event.evidence || [])].join("\n");
+    const text = [event.event_title, event.description, ...(event.evidence || []), ...(event.decoded || []).map((d) => d.text)].join("\n");
     return text.toLowerCase().includes(query);
   }
 
@@ -287,6 +287,19 @@
         evidence.className = "evidence";
         evidence.textContent = event.evidence.join("\n");
         article.append(evidence);
+      }
+
+      if (event.decoded?.length) {
+        const decoded = document.createElement("dl");
+        decoded.className = "decoded";
+        for (const item of event.decoded) {
+          const label = document.createElement("dt");
+          label.textContent = `Decoded from ${item.encoding}`;
+          const text = document.createElement("dd");
+          text.textContent = item.text;
+          decoded.append(label, text);
+        }
+        article.append(decoded);
       }
       timeline.appendChild(article);
     });

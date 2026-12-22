@@ -73,6 +73,7 @@ const LogTraceReport = (() => {
       lines.push(`- **Source IP:** ${md(event.source_ip)}`);
       lines.push(`- **Description:** ${md(event.description)}`);
       for (const line of event.evidence || []) lines.push(`- **Evidence:** ${md(line)}`);
+      for (const d of event.decoded || []) lines.push(`- **Decoded from ${md(d.encoding)}:** ${md(d.text)}`);
       lines.push("");
     }
     return lines.join("\n");
@@ -144,7 +145,8 @@ ${ips.length ? `<h2>Source addresses</h2>
 <h2>Timeline</h2>
 ${events.map((e) => `<article><h3>${html(e.event_title)}</h3>
 <p class="mono">${label(e.severity)} · ${html(e.timestamp)} · ${html(e.source_ip)}</p>
-<p>${html(e.description)}</p>${e.evidence?.length ? `<pre>${html(e.evidence.join("\n"))}</pre>` : ""}</article>`).join("\n") ||
+<p>${html(e.description)}</p>${e.evidence?.length ? `<pre>${html(e.evidence.join("\n"))}</pre>` : ""}${(e.decoded || []).map((d) =>
+      `<p class="soft">Decoded from ${html(d.encoding)}</p><pre>${html(d.text)}</pre>`).join("")}</article>`).join("\n") ||
       "<p>No suspicious events were identified.</p>"}
 <p class="soft">Automated findings can be wrong or incomplete. Check them against the original logs before acting.</p>
 </body>

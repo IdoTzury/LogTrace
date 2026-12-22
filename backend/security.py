@@ -24,6 +24,8 @@ MAX_SUMMARY_CHARS = 4_000
 MAX_EVENT_FIELD_CHARS = 2_000
 MAX_TITLE_CHARS = 200
 MAX_EVIDENCE_LINES = 3
+MAX_DECODED_ITEMS = 5
+MAX_DECODED_CHARS = 1_000
 MAX_EVIDENCE_CHARS = 500
 MAX_IP_CHARS = 64
 MAX_TIMESTAMP_CHARS = 64
@@ -56,7 +58,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
-        # Allow self + Google Fonts used by the UI.
+        # Everything is served from here, so the page works offline.
         response.headers.setdefault(
             "Content-Security-Policy",
             "; ".join(
@@ -67,8 +69,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                     "frame-ancestors 'none'",
                     "form-action 'self'",
                     "img-src 'self' data:",
-                    "font-src 'self' https://fonts.gstatic.com",
-                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+                    "font-src 'self'",
+                    "style-src 'self' 'unsafe-inline'",
                     "script-src 'self'",
                     "connect-src 'self'",
                 ]

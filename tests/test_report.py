@@ -63,7 +63,7 @@ def test_report_never_contains_markup_from_logs():
     event = {k: evil for k in ("timestamp", "severity", "source_ip", "event_title", "description")}
     report = build({
         "summary": evil, "overall_risk": evil, "provider_used": evil, "lines_analyzed": evil,
-        "suspicious_events": evil, "recommendations": [evil], "timeline": [{**event, "evidence": [evil]}],
+        "suspicious_events": evil, "recommendations": [evil], "timeline": [{**event, "evidence": [evil], "decoded": [{"encoding": evil, "text": evil}]}],
     })
     assert "<img" not in report["html"] and "<img" not in report["md"]
     assert 'class="Info"' in report["html"]

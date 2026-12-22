@@ -1,4 +1,4 @@
-"""Finds CTF flags such as flag{...}, including ones hidden by common encodings."""
+"""Undoes common encodings: finds hidden CTF flags and makes evidence readable."""
 
 from __future__ import annotations
 
@@ -119,3 +119,47 @@ def _readable(data: bytes) -> str:
         data = data[: len(data) // 2 * 2].decode("utf-16-le", "replace").encode("ascii", "replace")
     unprintable = len(data.translate(None, _PRINTABLE))
     return data.decode("latin-1") if data and unprintable <= len(data) * 0.15 else ""
+
+
+# --- Readable evidence ------------------------------------------------------
+
+_CHUNK_RE = re.compile(r"[^\s\"']+")
+# Windows writes message codes as %%2313, which are not URL encoding.
+_PERCENT_RE = re.compile(r"(?<!%)%[0-9A-Fa-f]{2}")
+_MIN_DECODED_CHARS = 6
+
+
+def reveal(line: str, max_items: int, max_chars: int) -> list[dict[str, str]]:
+    """Decoded versions of the encoded parts of a line, for showing next to it."""
+    found: dict[str, str] = {}
+    for text, steps in _reveal(line, 0):
+        found.setdefault(text.strip()[:max_chars], " → ".join(steps))
+        if len(found) >= max_items:
+            break
+    return [{"encoding": encoding, "text": text} for text, encoding in found.items()]
+
+
+def _reveal(text: str, depth: int):
+    """Yield (decoded text, encodings undone), following nested encodings to the end."""
+    if depth >= MAX_DEPTH:
+        return
+    decodings = [
+        ("URL", unquote_plus(chunk)) for chunk in _CHUNK_RE.findall(text) if _PERCENT_RE.search(chunk)
+    ]
+    # URL-encoded parts are followed above, so the rest is only searched for other encodings.
+    decodings += [(name, value) for name, value in _decodings(text, set()) if name != "URL"]
+    for name, decoded in decodings:
+        deeper = list(_reveal(decoded, depth + 1))
+        for value, steps in deeper:
+            yield value, [name, *steps]
+        if (name == "URL" or not deeper) and _is_meaningful(decoded, name):
+            yield decoded, [name]
+
+
+def _is_meaningful(text: str, name: str) -> bool:
+    """Reject random-looking results: ordinary words and IDs can be valid Base64 or hex."""
+    if len(text) < _MIN_DECODED_CHARS or not all(c.isprintable() or c in "\r\n\t" for c in text):
+        return False
+    if name == "URL":
+        return True
+    return text.isascii() and sum(c.isalpha() for c in text) >= len(text) * 0.4

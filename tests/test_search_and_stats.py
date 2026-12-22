@@ -47,6 +47,7 @@ def test_ssh_stats_and_time_range():
 
 def test_windows_and_json_stats():
     assert top("Windows event IDs", "sample_windows.jsonl")["4625"] == 6
+    assert "Administrators" not in top("Users", "sample_windows.jsonl")  # a group, not a user
     assert top("Users", "sample_app.jsonl")["alice"] == 4
     agent = summarize('{"method":"GET","path":"/","status":200,"user_agent":"sqlmap/1.8"}')
     assert {"name": "User agents", "unique": 1, "top": [{"value": "sqlmap/1.8", "count": 1}]} in agent["fields"]

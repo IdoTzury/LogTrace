@@ -19,6 +19,8 @@ from backend.json_logs import parse_record
 TOP = 10
 MAX_VALUE_CHARS = 200
 
+# In these events the "target user" is a group, such as Administrators.
+_GROUP_EVENTS = frozenset({*range(4727, 4736), 4737, *range(4754, 4759), 4764, 4799})
 _PROTOCOL_RE = re.compile(r" HTTP/[\d.]+$")
 # The last quoted field of the "combined" access log format.
 _AGENT_RE = re.compile(r'" "((?:[^"\\]|\\.)*)"\s*$')
@@ -48,7 +50,8 @@ def summarize(text: str) -> dict:
             event = record.windows
             count("Windows event IDs", str(event.id))
             count("Source addresses", event.ip)
-            count("Users", event.get("TargetUserName") or event.get("SubjectUserName"))
+            target = "" if event.id in _GROUP_EVENTS else event.get("TargetUserName")
+            count("Users", target or event.get("SubjectUserName"))
             continue
 
         request = match_request(line)
